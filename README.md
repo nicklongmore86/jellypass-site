@@ -35,10 +35,24 @@ fails if a page matches any entry; without one it skips that check and says so. 
 
 ```sh
 JELLYPASS_PRIVATE_DENYLIST=/path/to/private-denylist.txt node scripts/check-site.mjs
-npx html-validate "**/*.html"
+npm exec --yes --package=html-validate@11.29.0 -- html-validate "**/*.html"
 ```
 
 The docs describe JellyPass server 4.x; facts in them are checked against the server's code, not its older docs.
+
+## Local CI
+
+Run from the repository root on Linux with Node 24.8+ (or Node 22.22+ on the 22.x line), npm, Git, and at least 5 GiB free on the filesystems used by the runner. Install and authenticate GitHub CLI (`gh`) for PR numbers or optional `--post` status updates.
+
+```sh
+node scripts/local-ci.mjs <PR-number-or-full-commit-SHA> [--post]
+```
+
+A SHA must already be available locally. PR runs use the PR head commit rather than the merge result, and fork PRs are refused. Jobs run with your privileges in a detached worktree with a fresh home directory. Run only trusted commits. Logs go in `.local-ci/`. The `--post` option publishes `local/<job>` statuses to the selected SHA.
+
+Jobs run the runner tests, `node scripts/check-site.mjs`, and `html-validate@11.29.0` on all HTML files. The documented private deny-list check runs separately with a maintainer-supplied list. Deployment and publishing are outside local CI. Cloudflare Pages publishes from the repository root, so the tracked runner and test scripts may be publicly downloadable. Cloudflare builds from Git, so local logs and the private deny-list stay out of those deployments.
+
+If a run leaves a lock, read `local-ci.lock/owner.json` under the directory printed by `git rev-parse --path-format=absolute --git-common-dir`. Confirm the recorded owner is dead by checking its PID, process start time and boot ID. If a recorded job group survives, verify its identity using the same boot ID and recorded group-leader start time before terminating it. Delete only the recorded temporary checkout's files, then run `git worktree remove <checkout>` if it is still registered. Remove the recorded temporary directory and lock, then rerun the recorded SHA with `--post` if the abandoned run used it.
 
 ## Deployment
 
